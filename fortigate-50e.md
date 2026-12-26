@@ -12,7 +12,7 @@ I configured five VLAN interfaces on the FortiGate. Each interface serves as the
 | 20 · Servers | `10.0.20.0/24` | `10.0.20.1` | `10.0.20.2` – `10.0.20.254` |
 | 30 · Endpoints | `10.0.30.0/24` | `10.0.30.1` | `10.0.30.2` – `10.0.30.254` |
 | 40 · SOC | `10.0.40.0/24` | `10.0.40.1` | `10.0.40.2` – `10.0.40.254` |
-| 50 · Testing | `10.0.50.0/24` | `10.0.50.1` | `10.0.50.2` – `10.0.50.254` |
+| 50 · Security Testing | `10.0.50.0/24` | `10.0.50.1` | `10.0.50.2` – `10.0.50.254` |
 
 This cuts down on manual addressing errors. If a new workstation gets a `10.0.50.x` lease, I know to check its Proxmox VLAN tag and switch configuration before troubleshooting Active Directory.
 
