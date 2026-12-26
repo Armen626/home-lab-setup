@@ -14,6 +14,8 @@ I configured five VLAN interfaces on the FortiGate. Each interface serves as the
 | 40 · SOC | `10.0.40.0/24` | `10.0.40.1` | `10.0.40.2` – `10.0.40.254` |
 | 50 · Security Testing | `10.0.50.0/24` | `10.0.50.1` | `10.0.50.2` – `10.0.50.254` |
 
+[![FortiGate VLAN interfaces showing gateway addresses and DHCP ranges for VLANs 10 through 50](assets/fortigate-vlan-dhcp.png)](assets/fortigate-vlan-dhcp.png)
+
 This cuts down on manual addressing errors. If a new workstation gets a `10.0.50.x` lease, I know to check its Proxmox VLAN tag and switch configuration before troubleshooting Active Directory.
 
 ## Inter-VLAN firewall policies
@@ -29,6 +31,8 @@ The VLANs separate devices at Layer 2. When a host initiates a connection to ano
 | Testing (50) | Servers (20), Endpoints (30), and SOC (40) | Deny all services from the entire testing subnet, including Kali and TestWin11. |
 
 These rules limit lateral movement. For example, a compromised workstation can still reach domain services, but the RDP rule for DC01 only accepts connections from my management PC.
+
+[![FortiGate policy list showing outbound NAT, inter-VLAN access rules, and the order of policies 14 and 19](assets/fortigate-firewall-policies.png)](assets/fortigate-firewall-policies.png)
 
 > **Policy order matters.** In the policy order I documented, policy 14 blocks VLAN 50 traffic to VLAN 40 before policy 19 can allow TestWin11 to reach Wazuh. To collect events from that VM while keeping the rest of VLAN 50 blocked, the host-specific Wazuh exception needs to come first.
 
