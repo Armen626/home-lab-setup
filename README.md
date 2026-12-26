@@ -35,24 +35,5 @@ Two **Proxmox VE** hosts connect to a **Cisco Catalyst 3560CG** switch over 802.
 - **Wireshark and tcpdump** — I’ll capture traffic on both sides of a connection to see whether a DNS query gets an answer, a TCP handshake completes, or the application returns an error.
 - **Nessus Essentials** — I’ll review findings on my lab VMs, prioritize fixes based on severity and network exposure, then rescan the same hosts to verify the changes.
 
-## Troubleshooting a timeout across VLANs
-
-My management PC on VLAN 10 couldn’t reach the Nessus console on VLAN 40 over TCP `8834`. On the Ubuntu VM, a local HTTPS `HEAD` request returned `405 Method Not Allowed`. That response showed the web service could answer locally. During the remote test, `tcpdump` on the VM showed no incoming connection attempt. That gave me a reason to trace the network path before changing Nessus settings.
-
-I’ll use this case to practice tracing a connection at three points.
-
-1. **Management PC** — Confirm the destination IP and use Wireshark to see whether the TCP SYN leaves the PC.
-2. **Switch and firewall** — Verify the access VLAN and allowed VLANs on the trunks. Check which FortiGate policy matches the connection and whether the packet leaves toward VLAN 40.
-3. **Nessus VM** — Check the VM’s VLAN tag, capture on the receiving interface, and verify which address Nessus listens on.
-
-After the fix, I’ll confirm that the console opens from VLAN 10 and stays blocked from VLAN 50. I’ll document the root cause, the configuration change, and the before-and-after results.
-
-## Planned AI integration
-
-I plan to run a Python **Model Context Protocol (MCP)** server in Docker and connect it to **OpenAI Codex CLI**. I’ll start with read-only access to selected, redacted Wazuh alerts and Nessus findings.
-
-For a workstation alert, I’ll ask Codex to build a timeline, cite the events behind each conclusion, and flag missing evidence. I’ll compare its summary with the original logs and packet captures before deciding what to change. Firewall changes and remediation will stay manual.
-
----
 
 <sub>Tool logos from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) · [Icon license](assets/icons/LICENSE)</sub>
