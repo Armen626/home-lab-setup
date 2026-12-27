@@ -21,6 +21,9 @@ This cuts down on manual addressing errors. If a new workstation gets a `10.0.50
 
 ## Inter-VLAN firewall policies
 
+<img width="1652" height="848" alt="Screenshot 2026-12-26 221634" src="https://github.com/user-attachments/assets/af7b85a8-48f0-43f5-bfb8-75e2b457ed69" />
+
+
 I use the FortiGate to control which hosts can initiate connections across VLANs. For example, WIN11 can use domain services on DC01, but only my management PC has an RDP rule for that server.
 
 | Policy ID | Source | Destination | Action |
@@ -48,6 +51,5 @@ My home network and internet traffic share the same FortiGate uplink, `wan1`. I 
 
 I enabled source NAT for permitted internet traffic so my home router doesn't need a return route to each lab subnet. I also enabled logging on every explicit policy shown below, including the deny rules, so I can check which rule matched a connection during troubleshooting.
 
-[![FortiGate policies showing the five home network deny rules, outbound services, NAT, inter-VLAN exceptions and logging](assets/fortigate-firewall-policies.png)](assets/fortigate-firewall-policies.png)
 
 [Back to the network topology](README.md#network-topology)
