@@ -21,27 +21,33 @@ This cuts down on manual addressing errors. If a new workstation gets a `10.0.50
 
 ## Inter-VLAN firewall policies
 
-The VLANs separate devices at Layer 2. When a host initiates a connection to another VLAN, the FortiGate checks the source, destination, and service. Its implicit deny blocks new connections that match no allow rule.
+I use the FortiGate to control which hosts can initiate connections across VLANs. For example, WIN11 can use domain services on DC01, but only my management PC has an RDP rule for that server.
 
-| Source | Destination | Policy |
-| --- | --- | --- |
-| Management PC (10) | DC01 and Ubuntu Docker host (20) | Allow RDP to DC01 and SSH and Apache traffic to Ubuntu. |
-| Management PC (10) | Wazuh and Nessus (40) | Allow SSH and HTTPS to both servers, plus the Nessus web console on TCP 8834. |
-| Endpoints (30) | Servers (20) | Allow the Windows AD service group and ICMP. This rule covers both subnets. |
-| DC01, Ubuntu Docker host, and WIN11 (20, 30) | Wazuh (40) | Allow the configured Wazuh agent service to the monitoring server. |
-| Testing (50) | Servers (20), Endpoints (30), and SOC (40) | Deny all services from the entire testing subnet, including Kali and TestWin11. |
+| Policy ID | Source | Destination | Action |
+| --- | --- | --- | --- |
+| 9 | Management PC (10) | Wazuh and Nessus (40) | Allow SSH, HTTPS and the custom Nessus service to both hosts. |
+| 10 | Management PC (10) | Ubuntu Docker host (20) | Allow SSH and the Apache service. |
+| 16 | Management PC (10) | DC01 (20) | Allow RDP. |
+| 15 | WIN11 (30) | DC01 (20) | Allow the Windows AD service group and ICMP. |
+| 17, 18, 19 | DC01 and Ubuntu Docker host (20), WIN11 (30), TestWin11 (50) | Wazuh (40) | Allow the configured Wazuh agent service. |
+| 20, 12, 13, 14 | Security Testing (50) | Management (10), Servers (20), Endpoints (30) and SOC (40) | Deny all other connections from the testing subnet. |
 
-These rules limit lateral movement. For example, a compromised workstation can still reach domain services, but the RDP rule for DC01 only accepts connections from my management PC.
+**The Wazuh exception comes first.** I placed policy 19 above policy 14 so TestWin11 can send events to Wazuh without opening the rest of the SOC network to the testing VLAN. Kali has no matching exception.
 
-<img width="1710" height="772" alt="Screenshot 2026-12-26 004752" src="https://github.com/user-attachments/assets/ec62b9c2-0695-4996-95df-f98792bc9b9c" />
-
-
-> **Policy order matters.** In the policy order I documented, policy 14 blocks VLAN 50 traffic to VLAN 40 before policy 19 can allow TestWin11 to reach Wazuh. To collect events from that VM while keeping the rest of VLAN 50 blocked, the host-specific Wazuh exception needs to come first.
+I left NAT disabled between VLANs so internal servers see the original client IP. That helps me match a server log entry to the workstation that initiated the connection.
 
 ## Internet access and NAT
 
-I created a separate outbound policy for each VLAN and enabled source NAT on `wan1`. This lets lab machines download updates without requiring my home router to have routes back to all five private subnets. The WAN policies currently allow all outbound services, including from VLAN 50.
+My home network and internet traffic share the same FortiGate uplink, `wan1`. I placed five deny rules (21–25) above the outbound policies, one for each VLAN. They block connections to the `Home-Network` address object before the FortiGate evaluates the broader internet rules. For example, VLAN 30 can use HTTPS for web browsing, but the same service is blocked when the destination is on my home network.
 
-I left NAT disabled between VLANs so internal servers see the original client IP. That makes it easier to match a server log entry to the workstation that initiated the connection when I review a packet capture.
+| Policy ID | Source VLAN | Outbound services on `wan1` | Source NAT |
+| --- | --- | --- | --- |
+| 2, 3, 5 | Management (10), Servers (20), SOC (40) | Allow DNS, HTTP, HTTPS and NTP. | Enabled |
+| 4 | Endpoints (30) | Allow HTTP and HTTPS only. | Enabled |
+| 6 | Security Testing (50) | Deny all services. | — |
+
+I enabled source NAT for permitted internet traffic so my home router doesn't need a return route to each lab subnet. I also enabled logging on every explicit policy shown below, including the deny rules, so I can check which rule matched a connection during troubleshooting.
+
+[![FortiGate policies showing the five home network deny rules, outbound services, NAT, inter-VLAN exceptions and logging](assets/fortigate-firewall-policies.png)](assets/fortigate-firewall-policies.png)
 
 [Back to the network topology](README.md#network-topology)
