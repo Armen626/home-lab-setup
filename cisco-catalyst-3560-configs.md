@@ -4,7 +4,7 @@
 
 I use the Catalyst for Layer 2 switching and the FortiGate for inter-VLAN routing. I limit each Proxmox trunk to the networks its workloads use.
 
-The IOS excerpts below use placeholders for interface IDs, VLANs, and addresses. They illustrate the configuration patterns in my lab.
+Some IOS excerpts below use placeholders for interface IDs, VLANs, and addresses. They illustrate the configuration patterns in my lab.
 
 ## Port roles
 
@@ -45,12 +45,14 @@ The command `switchport nonegotiate` disables dynamic trunk negotiation. I check
 
 ## Firewall uplink
 
-I configured the firewall trunk with the VLANs that need a gateway. When troubleshooting this link, I compare the switch's native VLAN with the firewall's tagging configuration.
+I configured `Gi0/4` as an 802.1Q trunk to carry VLANs 10, 20, 30, 40, and 50 to the FortiGate. Each VLAN has a corresponding interface on the FortiGate that serves as its default gateway. The FortiGate routes traffic between VLANs when firewall policies permit it.
+
+When troubleshooting this link, I compare the switch's native VLAN with the firewall's tagging configuration.
 
 ```text
-interface <firewall-port>
+interface Gi0/4
  switchport trunk encapsulation dot1q
- switchport trunk allowed vlan <routed-vlan-list>
+ switchport trunk allowed vlan 10,20,30,40,50
  switchport mode trunk
  switchport nonegotiate
 ```
