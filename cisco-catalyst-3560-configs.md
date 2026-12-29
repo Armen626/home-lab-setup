@@ -27,7 +27,9 @@ interface <workstation-port>
 
 ## Proxmox trunks
 
-I use the native VLAN for untagged host management traffic. Each host has its own allowed VLAN list. When moving a VM between hosts, I check that the destination trunk carries the VM's VLAN before changing its placement.
+I use VLAN 10 as the native VLAN on both Proxmox trunks so each host can send and receive management traffic without VLAN tags. On each trunk, I allow VLAN 10 and only the tagged VLANs needed by that host’s VMs. The FortiGate routes traffic between VMs on different VLANs when firewall policies allow it.
+
+When moving a VM between hosts, I check that the destination trunk carries the VM's VLAN before changing its placement.
 
 ```text
 interface <host-port>
