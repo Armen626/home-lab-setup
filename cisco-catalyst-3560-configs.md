@@ -1,10 +1,13 @@
 # Cisco Catalyst 3560 switch configuration
+I used a Cisco Catalyst 3560 to mainly configure trunk and access ports between Proxmox nodes and my management pc to my FortiGate 50E, segmenting traffic between broadcast domains. I have also configured syslog to forward to a central syslog server, which I will briefly go over more in depth in a later post
 
-[Lab topology](README.md#network-topology) · [FortiGate configuration](fortigate-50e.md)
 
-I use the Catalyst for Layer 2 switching and the FortiGate for inter-VLAN routing. I limit each Proxmox trunk to the networks its workloads use.
+## Full Configuration
 
-Some IOS excerpts below use placeholders for interface IDs, VLANs, and addresses. They illustrate the configuration patterns in my lab.
+<img width="656" height="936" alt="Screenshot 2026-12-28 231450" src="https://github.com/user-attachments/assets/9883c47c-ce81-4124-afa0-0de12630e501" />
+<img width="1401" height="532" alt="Screenshot 2026-12-29 002627" src="https://github.com/user-attachments/assets/3efe269f-3ac8-4e45-bcb3-8c694080574d" />
+
+
 
 ## Port roles
 
@@ -16,11 +19,11 @@ Some IOS excerpts below use placeholders for interface IDs, VLANs, and addresses
 
 ## Management workstation
 
-I assigned the workstation to an access VLAN and enabled PortFast so the endpoint can begin forwarding traffic when the link comes up.
+I assigned the workstation to an access port on VLAN 10 and enabled PortFast so the endpoint can begin forwarding traffic when the link comes up, this skips the listening and learning state during STP convergence
 
 ```text
-interface <workstation-port>
- switchport access vlan <management-vlan>
+interface Gi0/1
+ switchport access vlan 10
  switchport mode access
  spanning-tree portfast
 ```
@@ -29,43 +32,49 @@ interface <workstation-port>
 
 I use VLAN 10 as the native VLAN on both Proxmox trunks so each host can send and receive management traffic without VLAN tags. On each trunk, I allow VLAN 10 and only the tagged VLANs needed by that host’s VMs. The FortiGate routes traffic between VMs on different VLANs when firewall policies allow it.
 
-When moving a VM between hosts, I check that the destination trunk carries the VM's VLAN before changing its placement.
-
 ```text
-interface <host-port>
+interface Gi0/2 
  switchport trunk encapsulation dot1q
- switchport trunk native vlan <management-vlan>
- switchport trunk allowed vlan <host-vlan-list>
+ switchport trunk native vlan 10
+ switchport trunk allowed vlan 10, 20, 30
  switchport mode trunk
  switchport nonegotiate
  spanning-tree portfast
 ```
 
-The command `switchport nonegotiate` disables dynamic trunk negotiation. I check the operational spanning-tree state separately because the PortFast line alone does not confirm that PortFast is active on a trunk.
+```text
+interface Gi0/3
+ switchport trunk encapsulation dot1q
+ switchport trunk native vlan 10
+ switchport trunk allowed vlan 10, 40, 50
+ switchport mode trunk
+ switchport nonegotiate
+ spanning-tree portfast
+```
+
+The command `switchport nonegotiate` disables dynamic trunk negotiation. 
 
 ## Firewall uplink
 
-I configured `Gi0/4` as an 802.1Q trunk to carry VLANs 10, 20, 30, 40, and 50 to the FortiGate. Each VLAN has a corresponding interface on the FortiGate that serves as its default gateway. The FortiGate routes traffic between VLANs when firewall policies permit it.
-
-When troubleshooting this link, I compare the switch's native VLAN with the firewall's tagging configuration.
+I configured Gi0/4 as a trunk port to carry 802.1q tagged traffic from all VLANs to FortiGate. Each VLAN on the FortiGate has a corresponding interface that serves as the default gateway. The FortiGate routes traffic between VLANs when firewall policies permit it.
 
 ```text
 interface Gi0/4
  switchport trunk encapsulation dot1q
- switchport trunk allowed vlan 10,20,30,40,50
+ switchport trunk allowed vlan 10, 20, 30, 40, 50
  switchport mode trunk
  switchport nonegotiate
 ```
 
 ## Switch management
 
-I assigned the switch a management address on a switch virtual interface (SVI).
+I assigned the switch a management address on a switch virtual interface (SVI) and configured the appropriate gateway for VLAN 10. 
 
 ```text
-interface Vlan<management-vlan>
- ip address <switch-address> <subnet-mask>
+interface vlan 10
+ ip address 10.0.10.2 255.255.255.0
 !
-ip default-gateway <management-gateway>
+ip default-gateway 10.0.10.1
 ```
 
 ## Verification and troubleshooting
@@ -75,7 +84,6 @@ ip default-gateway <management-gateway>
 | Workstation cannot reach the switch | `show vlan brief` | Confirm the access port belongs to the management VLAN. |
 | Management address is unavailable | `show ip interface brief` | Check that the management SVI is up/up. |
 | A VM loses connectivity after migration | `show interfaces trunk` | Look for the VM's VLAN in the allowed, active, and forwarding lists on the destination trunk. |
-| A host link takes time to forward | `show spanning-tree interface <host-port> detail` | Check the port state and whether PortFast is operational. |
 | Switch events are missing in Wazuh | `show logging` | Compare the destination counter before and after a known event. |
 
 ### Syslog delivery
